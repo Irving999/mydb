@@ -14,6 +14,7 @@ struct pager setup_db(void) {
     struct db_header header = {
         .magic = {0x4D, 0x59, 0x44, 0x42},
         .version = 1,
+        .next_id = 1,
         .page_count = 0
     };
 
@@ -207,6 +208,44 @@ void test_persistence(struct pager *pager) {
     printf("Persistence test passed!\n");
 }
 
+void test_user_insertion(struct pager *pager) {
+    uint32_t capacity =
+        (PAGE_SIZE - sizeof(struct page_header))
+        / sizeof(struct slot);
+
+    // Fill the first page completely.
+    for (uint32_t i = 0; i < capacity; i++) {
+        assert(create_user(pager, "Alice", 21) == 0);
+    }
+
+    assert(pager->page_count == 1);
+
+    // Inserting another user must allocate a second page.
+    assert(create_user(pager, "Bob", 25) == 0);
+    assert(pager->page_count == 2);
+
+    unsigned char page[PAGE_SIZE];
+    struct slot record;
+
+    // Verify the last user in the first page.
+    assert(read_page(pager, 0, page) == 0);
+    assert(page_get_slot(page, capacity - 1, &record) == 0);
+    assert(record.user.id == capacity);
+    assert(strcmp(record.user.name, "Alice") == 0);
+    assert(record.user.age == 21);
+    assert(record.active == 1);
+
+    // Verify the first user in the second page.
+    assert(read_page(pager, 1, page) == 0);
+    assert(page_get_slot(page, 0, &record) == 0);
+    assert(record.user.id == capacity + 1);
+    assert(strcmp(record.user.name, "Bob") == 0);
+    assert(record.user.age == 25);
+    assert(record.active == 1);
+
+    printf("User insertion test passed!\n");
+}
+
 int main(void) {
     struct pager pager = setup_db();
     test_allocation_once(&pager);
@@ -226,6 +265,10 @@ int main(void) {
 
     pager = setup_db();
     test_persistence(&pager);
+    close_db(pager.fd);
+
+    pager = setup_db();
+    test_user_insertion(&pager);
     close_db(pager.fd);
 
     return 0;
