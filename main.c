@@ -429,7 +429,7 @@ int get_all_users(struct pager *pager) {
 }
 
 
-int initialize_database() {
+int initialize_database(void) {
     int fd = open("users.db", O_CREAT | O_WRONLY | O_EXCL, 0644);
 
     if (fd == -1) {
@@ -438,14 +438,13 @@ int initialize_database() {
         }
 
         perror("open");
-        close(fd);
 
         return 1;
     }
 
     struct db_header header = {
         .magic = {0x4D, 0x59, 0x44, 0x42},
-        .version = 1,
+        .version = 2,
         .page_count = 0,
         .next_id = 1
     };
@@ -453,6 +452,7 @@ int initialize_database() {
     if (write(fd, &header, sizeof(header)) != sizeof(header)) {
         fprintf(stderr, "error declaring header\n");
         close(fd);
+        unlink("users.db");
 
         return 1;
     }
