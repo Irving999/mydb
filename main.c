@@ -5,6 +5,7 @@
 #include <fcntl.h>
 #include <errno.h>
 #include <stddef.h>
+#include <stdbool.h>
 
 #define MAX_SLOTS 100
 #define PAGE_SIZE 4096
@@ -384,6 +385,44 @@ int delete_user(struct pager *pager, int user_id) {
     if (write_page(pager, result.page_id, buffer) != 0) {
         fprintf(stderr, "could not write page to disk\n");
         return 1;
+    }
+
+    return 0;
+}
+
+
+int get_all_users(struct pager *pager) {
+    bool found_user = false;
+
+    for (uint32_t page_index = 0; page_index < pager->page_count; page_index++) {
+        unsigned char buffer[PAGE_SIZE];
+
+        if (read_page(pager, page_index, buffer) != 0) {
+            fprintf(stderr, "error readin page\n");
+            return 1;
+        }
+
+        uint32_t slot_count;
+        memcpy(&slot_count, buffer, sizeof(slot_count));
+
+        for (uint32_t slot_index = 0; slot_index < slot_count; slot_index++) {
+            struct slot slot;
+
+            if (page_get_slot(buffer, slot_index, &slot) != 0) {
+                fprintf(stderr, "error getting slot\n");
+                return 1;
+            }
+
+            if (!slot.active) continue;
+
+            found_user = true;
+
+            printf("%d | %s | %d\n", slot.user.id, slot.user.name, slot.user.age);
+        }
+    }
+
+    if (!found_user) {
+        printf("Database is empty\n");
     }
 
     return 0;
