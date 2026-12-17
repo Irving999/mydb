@@ -534,9 +534,9 @@ int main() {
         }
 
         if (strcmp(cmd, "exit") == 0) {
-            return 0;
+            break;
         } else if (strcmp(cmd, "list") == 0) {
-            printf("get all users function here\n");
+            get_all_users(&pager);
         } else if (strcmp(cmd, "insert") == 0) {
             char name[33];
             int age;
@@ -564,6 +564,17 @@ int main() {
                 fprintf(stderr, "invalid argument\n");
                 continue;
             }
+
+            struct search_result result;
+
+            if (find_user(&pager, id, &result) != 0) {
+                printf("User does not exist\n");
+                continue;
+            }
+
+            struct user user = result.slot.user;
+
+            printf("%d | %s |%d", user.id, user.name, user.age);
         } else if (strcmp(cmd, "delete") == 0) {
             int id;
 
@@ -571,6 +582,11 @@ int main() {
 
             if (arg != 1) {
                 fprintf(stderr, "invalid argument\n");
+                continue;
+            }
+
+            if (delete_user(&pager, id) != 0) {
+                printf("Could not delete user\n");
                 continue;
             }
 
@@ -586,6 +602,11 @@ int main() {
                 continue;
             }
 
+            if (update_user_age(&pager, id, age) != 0) {
+                printf("Could not update user age\n");
+                continue;
+            }
+
             printf("User age updated\n");
         } else {
             printf("Unknown command\n");
@@ -593,5 +614,6 @@ int main() {
         }
     }
 
+    close(pager.fd);
     return 0;
 }
