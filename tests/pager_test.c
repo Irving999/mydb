@@ -25,6 +25,8 @@ struct pager setup_db(void) {
         .page_count = 0
     };
 
+    next_id = header.next_id;
+
     return pager;
 }
 
@@ -246,6 +248,72 @@ void test_user_insertion(struct pager *pager) {
     printf("User insertion test passed!\n");
 }
 
+
+void test_find_user(struct pager *pager) {
+    struct search_result result;
+
+    // Searching an empty database should fail.
+    assert(find_user(pager, 1, &result) != 0);
+
+    uint32_t capacity =
+        (PAGE_SIZE - sizeof(struct page_header))
+        / sizeof(struct slot);
+
+    // Fill the first page.
+    for (uint32_t i = 0; i < capacity; i++) {
+        assert(create_user(pager, "Alice", 21) == 0);
+    }
+
+    // Force allocation of a second page.
+    assert(create_user(pager, "Bob", 25) == 0);
+
+    // Verify a record in the first page.
+    assert(find_user(pager, 1, &result) == 0);
+    assert(result.page_id == 0);
+    assert(result.slot_index == 0);
+    assert(result.slot.user.id == 1);
+    assert(strcmp(result.slot.user.name, "Alice") == 0);
+    assert(result.slot.user.age == 21);
+
+    // Verify a record in the second page.
+    assert(find_user(pager, capacity + 1, &result) == 0);
+    assert(result.page_id == 1);
+    assert(result.slot_index == 0);
+    assert(result.slot.user.id == capacity + 1);
+    assert(strcmp(result.slot.user.name, "Bob") == 0);
+    assert(result.slot.user.age == 25);
+    assert(result.slot.active == 1);
+
+    // Searching for a nonexistent user should fail.
+    assert(find_user(pager, capacity + 2, &result) != 0);
+
+    printf("Find user test passed!\n");
+}
+
+
+void test_find_inactive_user(struct pager *pager) {
+    assert(create_user(pager, "Alice", 21) == 0);
+
+    unsigned char page[PAGE_SIZE];
+    struct slot slot;
+
+    assert(read_page(pager, 0, page) == 0);
+    assert(page_get_slot(page, 0, &slot) == 0);
+
+    // Simulate logical deletion.
+    slot.active = 0;
+    memcpy(page + sizeof(struct page_header),
+           &slot, sizeof(slot));
+
+    assert(write_page(pager, 0, page) == 0);
+
+    // Inactive records should not be returned.
+    struct search_result result;
+    assert(find_user(pager, 1, &result) != 0);
+
+    printf("Find inactive user test passed!\n");
+}
+
 int main(void) {
     struct pager pager = setup_db();
     test_allocation_once(&pager);
@@ -269,6 +337,14 @@ int main(void) {
 
     pager = setup_db();
     test_user_insertion(&pager);
+    close_db(pager.fd);
+
+    pager = setup_db();
+    test_find_user(&pager);
+    close_db(pager.fd);
+
+    pager = setup_db();
+    test_find_inactive_user(&pager);
     close_db(pager.fd);
 
     return 0;

@@ -36,6 +36,12 @@ struct slot {
     uint8_t active;
 };
 
+struct search_result {
+    uint32_t page_id;
+    uint32_t slot_index;
+    struct slot slot;
+};
+
 int next_id = 1;
 
 int read_page(struct pager *pager, uint32_t page_id, unsigned char *page) {
@@ -233,6 +239,43 @@ int create_user(struct pager *pager, const char *name, int age) {
     }
 
     return 0;
+}
+
+
+int find_user(struct pager *pager, int user_id, struct search_result *result) {
+    unsigned char buffer[PAGE_SIZE];
+    struct slot slot;
+
+    // Find page user belongs to
+    for (uint32_t page_id = 0; page_id < pager->page_count; page_id++) {
+        if (read_page(pager, page_id, buffer) != 0) {
+            fprintf(stderr, "error reading page\n");
+            return 1;
+        }
+
+        uint32_t slot_count;
+
+        memcpy(&slot_count, buffer, sizeof(slot_count));
+
+        // Search for slot in current page
+        for (uint32_t slot_id = 0; slot_id < slot_count; slot_id++) {
+            if (page_get_slot(buffer, slot_id, &slot) != 0) {
+                fprintf(stderr, "error readin slot\n");
+                return 1;
+            }
+
+            // Verify slot is active and user id matches
+            if (slot.user.id == user_id && slot.active == 1) {
+                result->page_id = page_id;
+                result->slot_index = slot_id;
+                result->slot = slot;
+
+                return 0;
+            }
+        }
+    }
+
+    return 1;
 }
 
 
