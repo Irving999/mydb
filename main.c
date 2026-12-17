@@ -357,6 +357,39 @@ int update_user_age(struct pager *pager, int user_id, int new_age) {
 }
 
 
+int delete_user(struct pager *pager, int user_id) {
+    struct search_result result;
+
+    // Find user
+    if (find_user(pager, user_id, &result) != 0) {
+        fprintf(stderr, "could not find user or user no longer exists\n");
+        return 1;
+    }
+
+    // Delete user
+    unsigned char buffer[PAGE_SIZE];
+
+    result.slot.active = 0;
+
+    if (read_page(pager, result.page_id, buffer) != 0) {
+        fprintf(stderr, "could not read page\n");
+        return 1;
+    }
+
+    if (page_write_slot(buffer, result.slot_index, &result.slot) != 0) {
+        fprintf(stderr, "could not write slot\n");
+        return 1;
+    }
+
+    if (write_page(pager, result.page_id, buffer) != 0) {
+        fprintf(stderr, "could not write page to disk\n");
+        return 1;
+    }
+
+    return 0;
+}
+
+
 int initialize_database() {
     int fd = open("users.db", O_CREAT | O_WRONLY | O_EXCL, 0644);
 

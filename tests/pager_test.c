@@ -371,6 +371,57 @@ void test_invalid_user_updates(struct pager *pager) {
 }
 
 
+void test_delete_user(struct pager *pager) {
+    // Create three neighboring records.
+    assert(create_user(pager, "Alice", 21) == 0);
+    assert(create_user(pager, "Bob", 25) == 0);
+    assert(create_user(pager, "Charlie", 30) == 0);
+
+    // Delete the middle record.
+    assert(delete_user(pager, 2) == 0);
+
+    struct search_result result;
+
+    // Deleted users must not be accessible or modifiable.
+    assert(find_user(pager, 2, &result) != 0);
+    assert(delete_user(pager, 2) != 0);
+    assert(update_user_age(pager, 40, 2) != 0);
+
+    // Reject deletion of nonexistent users.
+    assert(delete_user(pager, 999) != 0);
+
+    // Verify neighboring records remain intact.
+    assert(find_user(pager, 1, &result) == 0);
+    assert(result.slot.user.age == 21);
+    assert(strcmp(result.slot.user.name, "Alice") == 0);
+
+    assert(find_user(pager, 3, &result) == 0);
+    assert(result.slot.user.age == 30);
+    assert(strcmp(result.slot.user.name, "Charlie") == 0);
+
+    // Verify that the deleted slot still exists physically.
+    unsigned char buffer[PAGE_SIZE];
+    struct slot slot;
+
+    assert(read_page(pager, 0, buffer) == 0);
+    assert(page_get_slot(buffer, 1, &slot) == 0);
+
+    assert(slot.active == 0);
+    assert(slot.user.id == 2);
+    assert(slot.user.age == 25);
+    assert(strcmp(slot.user.name, "Bob") == 0);
+
+    // Logical deletion must preserve allocated slot count.
+    uint32_t slot_count;
+    memcpy(&slot_count, buffer, sizeof(slot_count));
+
+    assert(slot_count == 3);
+    assert(pager->page_count == 1);
+
+    printf("Delete user test passed!\n");
+}
+
+
 int main(void) {
     struct pager pager = setup_db();
     test_allocation_once(&pager);
@@ -410,6 +461,10 @@ int main(void) {
 
     pager = setup_db();
     test_invalid_user_updates(&pager);
+    close_db(pager.fd);
+
+    pager = setup_db();
+    test_delete_user(&pager);
     close_db(pager.fd);
 
     return 0;
