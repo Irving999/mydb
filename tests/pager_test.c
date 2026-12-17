@@ -314,6 +314,63 @@ void test_find_inactive_user(struct pager *pager) {
     printf("Find inactive user test passed!\n");
 }
 
+void test_update_user_age(struct pager *pager) {
+    // Create three neighboring records.
+    assert(create_user(pager, "Alice", 21) == 0);
+    assert(create_user(pager, "Bob", 25) == 0);
+    assert(create_user(pager, "Charlie", 30) == 0);
+
+    // Update a record with a nonzero slot index.
+    assert(update_user_age(pager, 2, 40) == 0);
+
+    struct search_result result;
+
+    // Verify the updated user.
+    assert(find_user(pager, 2, &result) == 0);
+    assert(result.slot.user.age == 40);
+    assert(result.slot.user.id == 2);
+    assert(strcmp(result.slot.user.name, "Bob") == 0);
+    assert(result.slot.active == 1);
+    assert(result.slot_index == 1);
+
+    // Verify neighboring records remain unchanged.
+    assert(find_user(pager, 1, &result) == 0);
+    assert(result.slot.user.age == 21);
+    assert(strcmp(result.slot.user.name, "Alice") == 0);
+
+    assert(find_user(pager, 3, &result) == 0);
+    assert(result.slot.user.age == 30);
+    assert(strcmp(result.slot.user.name, "Charlie") == 0);
+
+    // Updating must not allocate another page.
+    assert(pager->page_count == 1);
+
+    printf("Update user age test passed!\n");
+}
+
+
+void test_invalid_user_updates(struct pager *pager) {
+    assert(create_user(pager, "Alice", 21) == 0);
+
+    // Reject invalid ages.
+    assert(update_user_age(pager, 1, 0) != 0);
+    assert(update_user_age(pager, 1, -5) != 0);
+
+    // Reject nonexistent users.
+    assert(update_user_age(pager, 999, 30) != 0);
+
+    struct search_result result;
+
+    // Failed updates must leave the existing record unchanged.
+    assert(find_user(pager, 1, &result) == 0);
+    assert(result.slot.user.age == 21);
+    assert(strcmp(result.slot.user.name, "Alice") == 0);
+    assert(pager->page_count == 1);
+
+    printf("Invalid user updates test passed!\n");
+}
+
+
 int main(void) {
     struct pager pager = setup_db();
     test_allocation_once(&pager);
@@ -345,6 +402,14 @@ int main(void) {
 
     pager = setup_db();
     test_find_inactive_user(&pager);
+    close_db(pager.fd);
+
+    pager = setup_db();
+    test_update_user_age(&pager);
+    close_db(pager.fd);
+
+    pager = setup_db();
+    test_invalid_user_updates(&pager);
     close_db(pager.fd);
 
     return 0;
