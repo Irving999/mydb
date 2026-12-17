@@ -464,15 +464,15 @@ int initialize_database(void) {
 
 
 int open_database(struct pager *pager) {
-    // Open db file
-    int fd = open("users.db", O_RDONLY);
+    // Open database file
+    int fd = open("users.db", O_RDWR);
 
     if (fd == -1) {
         perror("open");
         return 1;
     }
 
-    // Validate db header from file
+    // Validate database header from file
     struct db_header header;
 
     if (read(fd, &header, sizeof(header)) != sizeof(header)) {
@@ -484,12 +484,14 @@ int open_database(struct pager *pager) {
 
     uint8_t magic[] = {0x4D, 0x59, 0x44, 0x42};
 
-    if (memcmp(header.magic, magic, sizeof(magic)) != 0 || header.version != 1) {
+    if (memcmp(header.magic, magic, sizeof(magic)) != 0 || header.version != 2) {
         fprintf(stderr, "incorrect filetype\n");
         close(fd);
         
         return 1;
     }
+
+    next_id = header.next_id;
 
     // Load pager
     pager->fd = fd;
@@ -501,7 +503,7 @@ int open_database(struct pager *pager) {
 
 int main() {
     if (initialize_database() == 1) {
-        printf("errors initializing database\n");
+        printf("error initializing database\n");
         return 1;
     }
 
