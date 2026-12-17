@@ -16,11 +16,6 @@ struct db_header {
     uint32_t next_id;
 };
 
-struct pager {
-    int fd;
-    uint32_t page_count;
-};
-
 struct page_header {
     uint32_t slot_count;
 };
@@ -36,10 +31,22 @@ struct slot {
     uint8_t active;
 };
 
+struct pager {
+    int fd;
+    uint32_t page_count;
+};
+
 struct search_result {
     uint32_t page_id;
     uint32_t slot_index;
     struct slot slot;
+};
+
+// Status codes
+enum page_insert_status {
+    PAGE_INSERT_OK = 0,
+    PAGE_INSERT_FULL,
+    PAGE_INSERT_ERROR
 };
 
 int next_id = 1;
@@ -125,9 +132,12 @@ int page_insert_slot(unsigned char *page, const struct slot *record) {
 
     int max_slot = (PAGE_SIZE - sizeof(struct page_header)) / sizeof(struct slot);
 
-    if (slot_count >= max_slot) {
-        fprintf(stderr, "page is full\n");
-        return 1;
+    if (slot_count > max_slot) {
+        return PAGE_INSERT_ERROR;
+    }
+
+    if (slot_count == max_slot) {
+        return PAGE_INSERT_FULL;
     }
 
     off_t offset = sizeof(struct page_header) + slot_count * sizeof(struct slot);
@@ -137,7 +147,7 @@ int page_insert_slot(unsigned char *page, const struct slot *record) {
 
     memcpy(page, &slot_count, sizeof(slot_count));
 
-    return 0;
+    return PAGE_INSERT_OK;
 }
 
 
@@ -199,9 +209,13 @@ int create_user(struct pager *pager, const char *name, int age) {
 
     unsigned char new_page[PAGE_SIZE] = {0};
 
+    enum page_insert_status status;
+
     // Create new page if page count is zero
     if (pager->page_count == 0) {
-        if (page_insert_slot(new_page, &slot) != 0) {
+        status = page_insert_slot(new_page, &slot);
+
+        if (status == PAGE_INSERT_ERROR) {
             fprintf(stderr, "could not create new page\n");
             return 1;
         }
@@ -217,8 +231,10 @@ int create_user(struct pager *pager, const char *name, int age) {
             return 1;
         }
 
+        status = page_insert_slot(new_page, &slot);
+
         // Last page is full, create new page
-        if (page_insert_slot(new_page, &slot) != 0) {
+        if (status == PAGE_INSERT_FULL) {
             memset(new_page, 0, PAGE_SIZE);
 
             if (page_insert_slot(new_page, &slot) != 0) {
@@ -230,11 +246,15 @@ int create_user(struct pager *pager, const char *name, int age) {
                 fprintf(stderr, "could not create new page\n");
                 return 1;
             }
-        } else {
+        } else if (status == PAGE_INSERT_OK) {
+            // Write page to storage
             if (write_page(pager, pager->page_count - 1, new_page) != 0) {
                 fprintf(stderr, "error writing into existing page\n");
                 return 1;
             }
+        } else {
+            fprintf(stderr, "could not insert slot\n");
+            return 1;
         }
     }
 
