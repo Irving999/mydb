@@ -170,6 +170,25 @@ int page_get_slot(const unsigned char *page, uint32_t index, struct slot *result
 }
 
 
+int page_write_slot(unsigned char *page, uint32_t slot_index, const struct slot *new_slot) {
+    uint32_t slot_count;
+
+    memcpy(&slot_count, page, sizeof(slot_count));
+
+    size_t max_slot = (PAGE_SIZE - sizeof(struct page_header)) / sizeof(struct slot);
+
+    if (slot_index >= slot_count || slot_count > max_slot) {
+        return 1;
+    }
+
+    size_t offset = sizeof(struct page_header) + slot_index * sizeof(struct slot);
+
+    memcpy(page + offset, new_slot, sizeof(struct slot));
+
+    return 0;
+}
+
+
 int create_user(struct pager *pager, const char *name, int age) {
     // Validate name and age
     if (age <= 0) {
