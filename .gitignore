@@ -1,3 +1,9 @@
-main
-pager_test
+# Object files
+*.o
+
+# Compiled executables
+/db
+/tests/pager_test
+
+# Database files
 *.db
