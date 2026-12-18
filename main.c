@@ -119,6 +119,6 @@ int main(void) {
         }
     }
 
-    close(pager.fd);
+    close_database(&pager);
     return 0;
 }

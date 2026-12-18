@@ -46,4 +46,8 @@ int open_database(
     const char *filename
 );
 
+int close_database(
+    struct pager *pager
+);
+
 #endif

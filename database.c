@@ -323,3 +323,16 @@ int open_database(struct pager *pager, const char *filename) {
 
     return 0;
 }
+
+int close_database(struct pager *pager) {
+    int fd = pager->fd;
+    pager->fd = -1;
+    
+    if (close(pager->fd) != 0) {
+        perror("close");
+        
+        return 1;
+    }
+
+    return 0;
+}
