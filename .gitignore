@@ -5,6 +5,7 @@
 /db
 /tests/pager_test
 /tests/database_test
+/tests/page_test
 
 # Database files
 *.db
