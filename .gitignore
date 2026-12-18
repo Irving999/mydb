@@ -4,6 +4,7 @@
 # Compiled executables
 /db
 /tests/pager_test
+/tests/database_test
 
 # Database files
 *.db

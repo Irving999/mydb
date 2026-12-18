@@ -276,7 +276,7 @@ int initialize_database(const char *filename) {
     if (write(fd, &header, sizeof(header)) != sizeof(header)) {
         fprintf(stderr, "error declaring header\n");
         close(fd);
-        unlink("users.db");
+        unlink(filename);
 
         return 1;
     }
@@ -289,7 +289,7 @@ int initialize_database(const char *filename) {
 
 int open_database(struct pager *pager, const char *filename) {
     // Open database file
-    int fd = open("users.db", O_RDWR);
+    int fd = open(filename, O_RDWR);
 
     if (fd == -1) {
         perror("open");
@@ -328,7 +328,7 @@ int close_database(struct pager *pager) {
     int fd = pager->fd;
     pager->fd = -1;
     
-    if (close(pager->fd) != 0) {
+    if (close(fd) != 0) {
         perror("close");
         
         return 1;
